@@ -1,0 +1,374 @@
+openapi: 3.0.0
+paths:
+  /:
+    get:
+      operationId: AppController_getHello
+      parameters: []
+      responses:
+        '200':
+          description: ''
+      tags:
+        - App
+  /auth/signup:
+    post:
+      operationId: AuthController_signup
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupDto'
+            examples:
+              example:
+                summary: Signup
+                value:
+                  email: alice@example.com
+                  password: secret123
+                  name: Alice
+      responses:
+        '200':
+          description: Signup successful
+          content:
+            application/json:
+              schema:
+                example:
+                  message: Signup successful
+                  user:
+                    id: uuid
+                    email: alice@example.com
+                    name: Alice
+      summary: Create a user account
+      tags:
+        - Auth
+  /auth/login:
+    post:
+      operationId: AuthController_login
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginDto'
+            examples:
+              example:
+                summary: Login
+                value:
+                  email: alice@example.com
+                  password: secret123
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                example:
+                  message: Login successful
+                  tokenType: Bearer
+                  accessToken: <jwt>
+                  user:
+                    id: uuid
+                    email: alice@example.com
+                    name: Alice
+      summary: Login and receive a JWT bearer token
+      tags:
+        - Auth
+  /users:
+    post:
+      operationId: UsersController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserDto'
+      responses:
+        '201':
+          description: ''
+        '401':
+          description: Missing/invalid JWT
+      security:
+        - bearer: []
+      summary: Create user (stub)
+      tags:
+        - Users
+  /users/{id}:
+    get:
+      operationId: UsersController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User
+        '401':
+          description: Missing/invalid JWT
+      security:
+        - bearer: []
+      summary: Fetch user (stub)
+      tags:
+        - Users
+  /events:
+    post:
+      operationId: EventsController_create
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventDto'
+            examples:
+              example:
+                summary: Create event
+                value:
+                  title: Team Planning
+                  description: Sprint planning
+                  status: TODO
+                  startTime: '2026-03-13T10:00:00.000Z'
+                  endTime: '2026-03-13T11:00:00.000Z'
+                  inviteeIds:
+                    - uuid-user-1
+                    - uuid-user-2
+      responses:
+        '201':
+          description: Created event
+          content:
+            application/json:
+              schema:
+                example:
+                  id: uuid-event
+                  userId: uuid-user
+                  title: Team Planning
+                  description: Sprint planning
+                  status: TODO
+                  startTime: '2026-03-13T10:00:00.000Z'
+                  endTime: '2026-03-13T11:00:00.000Z'
+                  invitees:
+                    - id: uuid-user-1
+                      email: bob@example.com
+                      name: Bob
+                  mergedFrom: null
+                  isMerged: false
+                  mergedIntoId: null
+                  createdAt: '2026-03-13T09:59:00.000Z'
+                  updatedAt: '2026-03-13T09:59:00.000Z'
+        '401':
+          description: Missing/invalid JWT
+      security:
+        - bearer: []
+      summary: Create an event
+      tags:
+        - Events
+  /events/batch:
+    post:
+      operationId: EventsController_batch
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchEventsDto'
+            examples:
+              example:
+                summary: Batch create
+                value:
+                  events:
+                    - title: E1
+                      status: TODO
+                      startTime: '2026-03-13T10:00:00.000Z'
+                      endTime: '2026-03-13T10:30:00.000Z'
+                      inviteeIds:
+                        - uuid-user-1
+      responses:
+        '201':
+          description: Batch job queued
+          content:
+            application/json:
+              schema:
+                example:
+                  message: Batch event creation job queued successfully.
+                  status: queued
+                  count: 1
+        '401':
+          description: Missing/invalid JWT
+      security:
+        - bearer: []
+      summary: Queue a batch event creation job (up to 500 events)
+      tags:
+        - Events
+  /events/merge-all/{userId}:
+    post:
+      operationId: EventsController_mergeAll
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          description: Must match the authenticated user id
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Merge job queued
+          content:
+            application/json:
+              schema:
+                example:
+                  message: >-
+                    Merge job queued successfully. Event conflicts will be
+                    processed asynchronously.
+                  userId: uuid-user
+        '401':
+          description: Missing/invalid JWT
+        '403':
+          description: userId does not match token user
+      security:
+        - bearer: []
+      summary: Queue a background merge job for all overlapping events
+      tags:
+        - Events
+  /events/conflicts/{userId}:
+    get:
+      operationId: EventsController_conflicts
+      parameters:
+        - name: userId
+          required: true
+          in: path
+          description: Must match the authenticated user id
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Conflicts
+          content:
+            application/json:
+              schema:
+                example:
+                  userId: uuid-user
+                  conflictCount: 2
+                  conflictEventIds:
+                    - uuid-e1
+                    - uuid-e2
+                  conflictGroups:
+                    - startTime: '2026-03-13T10:00:00.000Z'
+                      endTime: '2026-03-13T11:00:00.000Z'
+                      aiSuggestion: null
+                      events:
+                        - id: uuid-e1
+                          title: Planning
+                          startTime: ...
+                          endTime: ...
+                        - id: uuid-e2
+                          title: Demo
+                          startTime: ...
+                          endTime: ...
+        '401':
+          description: Missing/invalid JWT
+        '403':
+          description: userId does not match token user
+      security:
+        - bearer: []
+      summary: List unresolved event overlaps (conflicts) for a user
+      tags:
+        - Events
+  /events/{id}:
+    get:
+      operationId: EventsController_findOne
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Event
+        '401':
+          description: Missing/invalid JWT
+      security:
+        - bearer: []
+      summary: Fetch an event by id (includes invitees)
+      tags:
+        - Events
+    patch:
+      operationId: EventsController_update
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEventDto'
+      responses:
+        '200':
+          description: Updated event
+        '401':
+          description: Missing/invalid JWT
+      security:
+        - bearer: []
+      summary: Update an event (partial updates supported)
+      tags:
+        - Events
+    delete:
+      operationId: EventsController_remove
+      parameters:
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Missing/invalid JWT
+        '403':
+          description: Not the owner
+      security:
+        - bearer: []
+      summary: Delete an event (only owner can delete)
+      tags:
+        - Events
+info:
+  title: Event Collaboration API
+  description: NestJS backend for the Event Collaboration
+  version: 1.0.0
+  contact: {}
+tags: []
+servers: []
+components:
+  securitySchemes:
+    bearer:
+      scheme: bearer
+      bearerFormat: JWT
+      type: http
+  schemas:
+    SignupDto:
+      type: object
+      properties: {}
+    LoginDto:
+      type: object
+      properties: {}
+    CreateUserDto:
+      type: object
+      properties: {}
+    CreateEventDto:
+      type: object
+      properties: {}
+    BatchEventsDto:
+      type: object
+      properties: {}
+    UpdateEventDto:
+      type: object
+      properties: {}
